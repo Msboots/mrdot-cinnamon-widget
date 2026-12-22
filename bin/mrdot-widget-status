@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+"""Explicit status of Dot tasks on this Mint; never claims global cloud state."""
+import json,os,pathlib,sys,time,tempfile
+if len(sys.argv)!=2 or sys.argv[1] not in ('working','ready','waiting','unknown'):
+    sys.exit('usage: mrdot-widget-status working|ready|waiting|unknown')
+d=pathlib.Path.home()/'.cache';d.mkdir(exist_ok=True)
+with tempfile.NamedTemporaryFile(mode='w',dir=d,prefix='.mrdot-widget-release-status-',delete=False) as f:
+    json.dump({'state':sys.argv[1],'updated':time.time(),'scope':'mint'},f)
+    p=f.name
+os.replace(p,d/'mrdot-widget-release-status.json')

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+dist/
+desklet/mrdot-chat@community/avatar.png
+desklet/mrdot-chat@community/idle/
+desklet/mrdot-chat@community/look/

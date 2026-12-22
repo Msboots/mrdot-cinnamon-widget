@@ -1,0 +1,9 @@
+{
+  "uuid": "mrdot-chat@community",
+  "name": "MrDot Chat Launcher",
+  "description": "Animated desktop shortcut for the native ChatGPT application",
+  "prevent-decorations": true,
+  "max-instances": 1,
+  "icon": "avatar.png",
+  "version": "1.0.0"
+}

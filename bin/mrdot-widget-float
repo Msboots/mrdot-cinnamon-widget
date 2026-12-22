@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+import os, sys, pathlib, fcntl, subprocess, atexit, signal, math, time, json
+import gi
+gi.require_version('Gtk','3.0')
+from gi.repository import Gtk, Gdk, GdkPixbuf, GLib, Gio
+home=pathlib.Path.home()
+cache=home/'.cache'; cache.mkdir(exist_ok=True)
+marker=cache/'mrdot-widget-release-floating.pid'
+lock=(cache/'mrdot-widget-release-floating.lock').open('a')
+try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+except BlockingIOError:sys.exit(0)
+settings=Gio.Settings.new('org.cinnamon')
+def layout():
+    return list(settings.get_strv('enabled-desklets'))
+def pos():
+    for d in layout():
+        p=d.split(':')
+        if p[0]=='mrdot-chat@community':return int(p[2]),int(p[3])
+    return 100,100
+def cleanup():
+    try:
+        if marker.read_text().strip()==str(os.getpid()):marker.unlink()
+    except OSError:pass
+atexit.register(cleanup)
+root=home/'.local/share/cinnamon/desklets/mrdot-chat@community'
+frames=[GdkPixbuf.Pixbuf.new_from_file_at_scale(str(root/'idle'/f'{i}.png'),88,88,True) for i in range(6)]
+look=[GdkPixbuf.Pixbuf.new_from_file_at_scale(str(root/'look'/f'{i}.png'),88,88,True) for i in range(16)]
+win=Gtk.Window(title='MrDot — поверх окон')
+win.set_decorated(False);win.set_resizable(False)
+win.set_keep_above(True);win.set_skip_taskbar_hint(True);win.set_skip_pager_hint(True)
+win.set_accept_focus(False);win.set_focus_on_map(False);win.stick()
+win.set_type_hint(Gdk.WindowTypeHint.UTILITY)
+screen=win.get_screen(); visual=screen.get_rgba_visual()
+if visual:win.set_visual(visual)
+win.set_app_paintable(True)
+provider=Gtk.CssProvider()
+provider.load_from_data(b'window {background: transparent;} #tile {background-color: #111517; border: 1px solid #5ae99e; border-radius: 15px; padding: 9px 12px;} #name {color:#e5f9eb; font-weight:bold; font-size:13px;} #caption {color:#7cdda3; font-size:10px;}')
+Gtk.StyleContext.add_provider_for_screen(screen,provider,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+event=Gtk.EventBox();event.set_visible_window(False)
+box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=2);box.set_name('tile')
+img=Gtk.Image.new_from_pixbuf(frames[0]);box.pack_start(img,False,False,0)
+label=Gtk.Label(label='MrDot');label.set_name('name');box.pack_start(label,False,False,0)
+status_label=Gtk.Label(label='○ Статус неизвестен');status_label.set_name('caption');box.pack_start(status_label,False,False,0)
+def update_status():
+    value='○ Статус неизвестен'
+    try:
+        v=json.loads((cache/'mrdot-widget-release-status.json').read_text())
+        age=time.time()-v['updated']
+        if v.get('scope')=='mint' and 0<=age<=180:
+            value={'working':'◉ Работаю на Mint','ready':'✓ Готово на Mint','waiting':'◷ Жду на Mint'}.get(v['state'],value)
+    except (OSError,ValueError,KeyError,TypeError):pass
+    status_label.set_text(value)
+    return True
+event.add(box);win.add(event)
+event.add_events(Gdk.EventMask.BUTTON_PRESS_MASK|Gdk.EventMask.BUTTON_RELEASE_MASK|Gdk.EventMask.POINTER_MOTION_MASK)
+state={'frame':0,'press':None,'dragging':False,'pointer':None,'last_move':0,'tick':0,'shown':None}
+def open_chat(*_):subprocess.Popen([str(home/'.local/bin/mrdot-widget-open')],start_new_session=True)
+def unpin(*_):win.destroy()
+def popup(w,e):
+    menu=Gtk.Menu()
+    a=Gtk.MenuItem(label='Открыть ChatGPT');a.connect('activate',open_chat);menu.append(a)
+    a=Gtk.MenuItem(label='Снять закрепление');a.connect('activate',unpin);menu.append(a)
+    menu.show_all();menu.popup_at_pointer(e)
+def press(w,e):
+    if e.button==3:popup(w,e);return True
+    if e.button==1:state['press']=(e.x_root,e.y_root,e.time);state['dragging']=False;return True
+    return False
+def motion(w,e):
+    p=state['press']
+    if p and not state['dragging'] and (abs(e.x_root-p[0])>5 or abs(e.y_root-p[1])>5):
+        state['dragging']=True; win.begin_move_drag(1,int(e.x_root),int(e.y_root),e.time)
+    return False
+def release(w,e):
+    if e.button==1:
+        if state['press'] and not state['dragging']:open_chat()
+        state['press']=None
+        return True
+    return False
+event.connect('button-press-event',press);event.connect('motion-notify-event',motion);event.connect('button-release-event',release)
+def destroy(*_):
+    cleanup();Gtk.main_quit()
+win.connect('destroy',destroy)
+def tick():
+    _,mx,my=Gdk.Display.get_default().get_default_seat().get_pointer().get_position()
+    now=time.monotonic()
+    if state['pointer']!=(mx,my):
+        state['pointer']=(mx,my);state['last_move']=now
+    wx,wy=win.get_position()
+    alloc=img.get_allocation()
+    loc=img.translate_coordinates(win,0,0)
+    ax,ay=loc if loc else (alloc.x,alloc.y)
+    dx=mx-(wx+ax+alloc.width/2);dy=my-(wy+ay+alloc.height/2)
+    if math.hypot(dx,dy)>10 and now-state['last_move']<1.7:
+        i=round(math.atan2(dx,-dy)*8/math.pi)%16
+        key=('look',i);pix=look[i]
+    else:
+        state['tick']+=1
+        if state['tick']%2==0:state['frame']=(state['frame']+1)%len(frames)
+        key=('idle',state['frame']);pix=frames[state['frame']]
+    if state['shown']!=key:
+        img.set_from_pixbuf(pix);state['shown']=key
+    return True
+def watch():
+    if not any(x.startswith('mrdot-chat@community:') for x in layout()):win.destroy();return False
+    return True
+GLib.timeout_add(90,tick)
+GLib.timeout_add(1000,update_status)
+update_status()
+GLib.timeout_add(1000,watch)
+GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGTERM,lambda:(win.destroy(),False)[1])
+win.move(*pos());win.show_all()
+marker.write_text(str(os.getpid()))
+if '--test' in sys.argv:GLib.timeout_add_seconds(4,lambda:(win.destroy(),False)[1])
+Gtk.main()

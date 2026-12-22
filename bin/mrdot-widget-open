@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+import subprocess,sys,os,re
+def run(a):
+ return subprocess.run(a,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True).stdout
+windows=run(['wmctrl','-l']).splitlines()
+matches=[]
+for w in windows:
+ p=w.split(None,3)
+ if len(p)<4:continue
+ id=p[0]
+ cl=run(['xprop','-id',id,'WM_CLASS'])
+ if re.search(r'WM_CLASS\(STRING\)\s*=\s*"chatgpt(?: \([^"]*\))?",\s*"Chatgpt"',cl,re.I):
+  matches.append((p[3].strip()=='ChatGPT',id))
+if matches:
+ w=sorted(matches,reverse=True)[0][1]
+ if '--check' in sys.argv:print('Native ChatGPT:',w)
+ else:subprocess.run(['wmctrl','-ia',w],check=True)
+elif '--check' in sys.argv:print('Native ChatGPT not open; launch desktop app')
+else:subprocess.Popen(['gtk-launch','chatgpt'],start_new_session=True)
