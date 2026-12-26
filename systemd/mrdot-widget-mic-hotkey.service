@@ -1,0 +1,9 @@
+[Unit]
+Description=Community MrDot F1 during active ChatGPT calls
+After=mrdot-widget-call.service
+[Service]
+ExecStart=%h/.local/bin/mrdot-widget-mic-hotkey
+Restart=on-failure
+RestartSec=3
+[Install]
+WantedBy=default.target

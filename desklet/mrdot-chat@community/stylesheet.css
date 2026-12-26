@@ -9,3 +9,58 @@
 .mrdot-chat-avatar { margin: 0 8px; }
 .mrdot-chat-name { color: #e5f9eb; font-weight: bold; font-size: 13px; text-align: center; }
 .mrdot-chat-caption { color: #7cdda3; font-size: 10px; text-align: center; }
+
+.mrdot-call-time { color: #dbe8ef; font-size: 12px; text-align: center; }
+.mrdot-mic-button { color: #9be9b5; font-size: 10px; border: 1px solid #42785b; border-radius: 6px; padding: 4px 6px; }
+.mrdot-mic-button:hover { background-color: rgba(90,233,158,0.14); }
+.mrdot-mic-muted { color: #ff9e99; border-color: #a84d48; }
+
+.mrdot-controls { spacing: 7px; padding-top: 3px; }
+.mrdot-call-time { font-size: 11px; padding-top: 4px; }
+.mrdot-mic-button { padding: 2px; border: 0; background-color: transparent; border-radius: 4px; }
+
+/* Live microphone status: distinct text, never colour alone. */
+.mrdot-badge-live { color: #91ffc2; background-color: rgba(33,130,79,0.3); border-radius: 6px; padding: 2px 4px; font-size: 11px; }
+.mrdot-badge-muted { color: #ffe1df; background-color: rgba(179,48,48,0.55); border-radius: 6px; padding: 2px 4px; font-size: 11px; }
+.mrdot-tile-live { border-color: #70e4a4; border-width: 2px; }
+.mrdot-tile-muted { border-color: #fa8585; border-width: 2px; background-color: rgba(42,20,22,0.94); }
+
+.mrdot-pin-button { padding: 2px; border-radius: 4px; background-color: transparent; }
+.mrdot-pin-button:hover { background-color: rgba(90,233,158,0.15); }
+
+/* Frameless avatar; compact controls fly out beneath it. */
+.mrdot-chat-tile, .mrdot-tile-live, .mrdot-tile-muted, .mrdot-tile-idle { background-color: transparent; border: 0; padding: 2px; spacing: 2px; }
+.mrdot-chat-avatar { margin: 0; }
+.mrdot-chat-name { text-shadow: 0px 1px 4px #101519; }
+.mrdot-fly-button, .mrdot-mic-button.mrdot-fly-button, .mrdot-pin-button.mrdot-fly-button { background-color: rgba(17,25,27,0.92); border: 1px solid rgba(102,203,169,0.64); border-radius: 16px; padding: 7px; }
+.mrdot-fly-button:hover { background-color: rgba(40,80,65,0.95); }
+.mrdot-mic-muted.mrdot-fly-button { border-color: #fa8585; background-color: rgba(102,36,42,0.95); }
+.mrdot-controls { spacing: 5px; padding-top: 4px; }
+.mrdot-detail-row { spacing: 6px; }
+
+/* Always-visible compact work indicator; microphone remains in flyout. */
+.mrdot-detail-row { spacing: 5px; padding: 1px; }
+.mrdot-work-pill { spacing: 3px; padding: 3px 5px; border-radius: 9px; border: 1px solid rgba(122,155,148,0.45); background-color: rgba(17,25,27,0.88); }
+.mrdot-work-text { color: #d9e5e1; font-size: 10px; font-weight: bold; }
+.mrdot-work-working { border-color: #58c6e9; background-color: rgba(24,79,97,0.88); }
+.mrdot-work-working.mrdot-work-pulse { background-color: rgba(40,139,165,0.96); border-color: #b1f0ff; }
+.mrdot-work-ready { border-color: #70e4a4; background-color: rgba(37,91,60,0.9); }
+.mrdot-work-waiting { border-color: #e9b85f; background-color: rgba(103,77,29,0.9); }
+.mrdot-work-unknown { border-color: #64716f; }
+.mrdot-mic-dot { font-size: 13px; color: #78848b; padding-top: 3px; }
+.mrdot-dot-live { color: #70e4a4; }
+.mrdot-dot-muted { color: #fa8585; }
+.mrdot-call-time { padding-top: 3px; font-size: 10px; }
+
+/* MrDot Pixel v1: crisp assets, matching status accents. */
+.mrdot-work-working { border-color: #f59e0b; background-color: rgba(17,25,27,0.96); }
+.mrdot-work-ready { border-color: #46d369; background-color: rgba(17,25,27,0.96); }
+.mrdot-work-waiting { border-color: #f59e0b; background-color: rgba(17,25,27,0.96); }
+.mrdot-work-thinking { border-color: #a855f7; background-color: rgba(17,25,27,0.96); }
+.mrdot-work-listening { border-color: #38bdf8; background-color: rgba(17,25,27,0.96); }
+.mrdot-work-speaking { border-color: #38bdf8; background-color: rgba(17,25,27,0.96); }
+.mrdot-work-error { border-color: #ef4444; background-color: rgba(17,25,27,0.96); }
+.mrdot-work-online { border-color: #46d369; background-color: rgba(17,25,27,0.96); }
+.mrdot-work-offline { border-color: #808080; background-color: rgba(17,25,27,0.96); }
+.mrdot-work-terminal { border-color: #b4e8d0; background-color: rgba(17,25,27,0.96); }
+.mrdot-work-working.mrdot-work-pulse { background-color: rgba(103,71,22,0.96); border-color: #f9ce7c; }

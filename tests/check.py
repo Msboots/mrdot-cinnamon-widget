@@ -16,4 +16,11 @@ with tempfile.TemporaryDirectory() as tmp:
  helper=home/'.local/bin/mrdot-widget-status'
  subprocess.run([str(helper),'working'],env={**os.environ,'HOME':str(home)},check=True)
  data=json.loads((home/'.cache/mrdot-widget-release-status.json').read_text());assert data['state']=='working'
-print('Checks passed: standalone install, 22 demo frames, JS/Python syntax, status CLI')
+ assert (home/'.config/systemd/user/mrdot-widget-call.service').exists()
+ assert (home/'.config/systemd/user/mrdot-widget-mic-hotkey.service').exists()
+ helper=home/'.local/bin/mrdot-widget-preferences'
+ prefs=json.loads(subprocess.check_output([str(helper),'--check'],env={**os.environ,'HOME':str(home)},text=True));assert prefs['show_mic_dot'] is True and prefs['mic_on_color']=='#70e4a4'
+ for size in (16,24):
+  for name in ('chat','mic-on','mic-off','pin-on','pin-off','working','waiting','ready','settings'):
+   with Image.open(w/'controls/pixel-v1'/str(size)/(name+'.png')) as im:assert im.size==(size,size)
+print('Checks passed: isolated install, 22 demo frames, pixel icons, JS/Python syntax, status/preferences CLI, optional service files')

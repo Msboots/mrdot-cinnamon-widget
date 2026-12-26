@@ -1,0 +1,50 @@
+#!/usr/bin/python3
+"""Local, persistent visual preferences for both MrDot avatar variants."""
+import json, pathlib, re, os, tempfile, sys
+P=pathlib.Path.home()/'.config/mrdot-widget-release/preferences.json'
+DEFAULT={'show_mic_dot':True,'mic_on_color':'#70e4a4','mic_off_color':'#fa8585'}
+
+def read():
+    d=DEFAULT.copy()
+    try:
+        v=json.loads(P.read_text())
+        if isinstance(v.get('show_mic_dot'),bool):d['show_mic_dot']=v['show_mic_dot']
+        for k in ('mic_on_color','mic_off_color'):
+            if isinstance(v.get(k),str) and re.fullmatch(r'#[0-9a-fA-F]{6}',v[k]):d[k]=v[k]
+    except (OSError, ValueError, AttributeError):pass
+    return d
+
+def save(d):
+    P.parent.mkdir(mode=0o700,exist_ok=True,parents=True)
+    with tempfile.NamedTemporaryFile('w',dir=P.parent,delete=False) as fp:
+        json.dump(d,fp,indent=2);fp.write('\n');tmp=fp.name
+    os.replace(tmp,P)
+
+if '--check' in sys.argv:
+    print(json.dumps(read()));sys.exit(0)
+import gi
+gi.require_version('Gtk','3.0');gi.require_version('Gdk','3.0')
+from gi.repository import Gtk,Gdk
+prefs=read();save(prefs)
+win=Gtk.Dialog(title='Настройки аватарки MrDot',flags=0);win.set_default_size(390,230);win.set_border_width(12);win.add_button('Закрыть',Gtk.ResponseType.CLOSE)
+box=win.get_content_area();box.set_spacing(14)
+heading=Gtk.Label();heading.set_markup('<b>Индикатор микрофона</b>');heading.set_halign(Gtk.Align.START);box.add(heading)
+show=Gtk.CheckButton(label='Показывать цветную точку рядом с таймером');show.set_active(prefs['show_mic_dot']);box.add(show)
+grid=Gtk.Grid(column_spacing=16,row_spacing=12);box.add(grid)
+buttons={}
+for i,(key,text) in enumerate((('mic_on_color','Микрофон включён'),('mic_off_color','Микрофон выключен'))):
+    title=Gtk.Label(label=text);title.set_halign(Gtk.Align.START);color=Gtk.ColorButton();color.set_use_alpha(False);rgba=Gdk.RGBA();rgba.parse(prefs[key]);color.set_rgba(rgba);color.set_title(text);grid.attach(title,0,i,1,1);grid.attach(color,1,i,1,1);buttons[key]=color
+note=Gtk.Label(label='Изменения сохраняются сразу. F1 и вылетающая кнопка микрофона не меняются.');note.set_line_wrap(True);note.set_xalign(0);box.add(note)
+reset=Gtk.Button(label='Вернуть цвета по умолчанию');box.add(reset)
+def apply(*_):
+    prefs['show_mic_dot']=show.get_active()
+    for k,b in buttons.items():
+        rgba=b.get_rgba();prefs[k]='#%02x%02x%02x'%tuple(round(255*v) for v in (rgba.red,rgba.green,rgba.blue))
+    save(prefs)
+def defaults(*_):
+    for k,b in buttons.items():r=Gdk.RGBA();r.parse(DEFAULT[k]);b.set_rgba(r)
+    show.set_active(True);apply()
+show.connect('toggled',apply)
+for b in buttons.values():b.connect('color-set',apply)
+reset.connect('clicked',defaults)
+win.show_all();win.run();win.destroy()

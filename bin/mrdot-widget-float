@@ -23,6 +23,9 @@ def cleanup():
     except OSError:pass
 atexit.register(cleanup)
 root=home/'.local/share/cinnamon/desklets/mrdot-chat@community'
+PIXEL_STATES=['working', 'ready', 'waiting', 'unknown', 'thinking', 'listening', 'speaking', 'error', 'online', 'offline', 'terminal']
+PIXEL_LABELS={'working': 'Работаю', 'ready': 'Готово', 'waiting': 'Жду', 'unknown': '—', 'thinking': 'Думаю', 'listening': 'Слушаю', 'speaking': 'Говорю', 'error': 'Ошибка', 'online': 'На связи', 'offline': 'Офлайн', 'terminal': 'Команды'}
+PIXEL_TIPS={'working': 'Работаю на Mint', 'ready': 'Готово на Mint', 'waiting': 'Жду на Mint', 'thinking': 'Думаю на Mint', 'listening': 'Слушаю на Mint', 'speaking': 'Говорю на Mint', 'error': 'Ошибка на Mint', 'online': 'На связи на Mint', 'offline': 'Офлайн на Mint', 'terminal': 'Команды на Mint', 'unknown': 'Нет свежего сигнала о работе на Mint'}
 frames=[GdkPixbuf.Pixbuf.new_from_file_at_scale(str(root/'idle'/f'{i}.png'),88,88,True) for i in range(6)]
 look=[GdkPixbuf.Pixbuf.new_from_file_at_scale(str(root/'look'/f'{i}.png'),88,88,True) for i in range(16)]
 win=Gtk.Window(title='MrDot — поверх окон')
@@ -34,24 +37,114 @@ screen=win.get_screen(); visual=screen.get_rgba_visual()
 if visual:win.set_visual(visual)
 win.set_app_paintable(True)
 provider=Gtk.CssProvider()
-provider.load_from_data(b'window {background: transparent;} #tile {background-color: #111517; border: 1px solid #5ae99e; border-radius: 15px; padding: 9px 12px;} #name {color:#e5f9eb; font-weight:bold; font-size:13px;} #caption {color:#7cdda3; font-size:10px;}')
+provider.load_from_data(b'window {background: transparent;} #tile {background-color:transparent; border:0; padding:2px;} #name {color:#e5f9eb; font-weight:bold; font-size:13px;} #caption {color:#7cdda3; font-size:10px;} #call {color:#dbe8ef; font-size:12px;} #mic {border:0; border-radius:5px; padding:2px; background:transparent; box-shadow:none;} #mic:hover {background:#263d31;} #mic.muted {background:#392323;}')
+badge_provider=Gtk.CssProvider()
+badge_provider.load_from_data(b'#name.live {color:#91ffc2;background-color:#23553a;border-radius:6px;padding:2px 4px;font-size:11px;} #name.muted {color:#ffe1df;background-color:#792d32;border-radius:6px;padding:2px 4px;font-size:11px;} #tile.live,#tile.muted {border:0;background-color:transparent;}')
+Gtk.StyleContext.add_provider_for_screen(screen,badge_provider,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION+1)
+pin_provider=Gtk.CssProvider();pin_provider.load_from_data(b'#pin,#mic,#chat {border:1px solid #42785b;background:#172425;box-shadow:none;border-radius:18px;padding:7px;} #pin:hover,#mic:hover,#chat:hover {background:#263d31;} #mic.muted {border-color:#fa8585;background:#792d32;}')
+Gtk.StyleContext.add_provider_for_screen(screen,pin_provider,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+status_provider=Gtk.CssProvider();status_provider.load_from_data(b'#workpill {background:#172425;border:1px solid #64716f;border-radius:9px;padding:3px 5px;} #workpill.working {background:#184f61;border-color:#58c6e9;} #workpill.working.pulse {background:#288ba5;border-color:#b1f0ff;} #workpill.ready {background:#255b3c;border-color:#70e4a4;} #workpill.waiting {background:#674d1d;border-color:#e9b85f;} #worktext {font-size:10px;color:#d9e5e1;font-weight:bold;} #micdot {color:#78848b;font-size:13px;} #micdot.live {color:#70e4a4;} #micdot.muted {color:#fa8585;} #call {font-size:10px;}')
+Gtk.StyleContext.add_provider_for_screen(screen,status_provider,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION+2)
+pixel_provider=Gtk.CssProvider();pixel_provider.load_from_data(b'#workpill.working {border-color:#f59e0b;background:#172425;} #workpill.ready {border-color:#46d369;background:#172425;} #workpill.waiting {border-color:#f59e0b;background:#172425;} #workpill.thinking {border-color:#a855f7;background:#172425;} #workpill.listening {border-color:#38bdf8;background:#172425;} #workpill.speaking {border-color:#38bdf8;background:#172425;} #workpill.error {border-color:#ef4444;background:#172425;} #workpill.online {border-color:#46d369;background:#172425;} #workpill.offline {border-color:#808080;background:#172425;} #workpill.terminal {border-color:#b4e8d0;background:#172425;} #workpill.working.pulse {background:#674716;border-color:#f9ce7c;}');Gtk.StyleContext.add_provider_for_screen(screen,pixel_provider,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION+3)
 Gtk.StyleContext.add_provider_for_screen(screen,provider,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 event=Gtk.EventBox();event.set_visible_window(False)
 box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=2);box.set_name('tile')
-img=Gtk.Image.new_from_pixbuf(frames[0]);box.pack_start(img,False,False,0)
-label=Gtk.Label(label='MrDot');label.set_name('name');box.pack_start(label,False,False,0)
-status_label=Gtk.Label(label='○ Статус неизвестен');status_label.set_name('caption');box.pack_start(status_label,False,False,0)
+img=Gtk.Image.new_from_pixbuf(frames[0]);event.add(img);box.pack_start(event,False,False,0)
+label=Gtk.Label(label='○');label.set_name('micdot');label.set_tooltip_text('Микрофон: нет звонка')
+controls=Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,spacing=6)
+controls.set_halign(Gtk.Align.CENTER);controls.set_size_request(-1,42)
+pixel=root/'controls/pixel-v1'
+def load_icon(key,size):return GdkPixbuf.Pixbuf.new_from_file(str(pixel/str(size)/(key+'.png')))
+icons={k:load_icon(k,16) for k in PIXEL_STATES+['phone','phone-off','settings']}
+icons.update({k:load_icon(k,24) for k in ('mic-on','mic-off','mic-idle','chat','pin-on','pin-off')})
+details=Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,spacing=5);details.set_halign(Gtk.Align.CENTER)
+status_label=Gtk.Image.new_from_pixbuf(icons['unknown']);status_label.set_pixel_size(16)
+work_text=Gtk.Label(label='—');work_text.set_name('worktext')
+work_pill=Gtk.EventBox();work_pill.set_name('workpill');work_row=Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,spacing=3);work_row.pack_start(status_label,False,False,0);work_row.pack_start(work_text,False,False,0);work_pill.add(work_row);work_pill.set_tooltip_text('Нет свежего сигнала о работе на Mint');details.pack_start(work_pill,False,False,0)
+work_state={'key':'unknown'}
+call_label=Gtk.Label(label='—');call_label.set_name('call');call_label.set_no_show_all(True)
+call_box=Gtk.EventBox();call_box.set_visible_window(False);call_row=Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,spacing=2)
+call_icon=Gtk.Image.new_from_pixbuf(icons['phone-off']);call_row.pack_start(call_icon,False,False,0);call_row.pack_start(call_label,False,False,0);call_box.add(call_row);details.pack_start(call_box,False,False,0);details.pack_start(label,False,False,0)
+mic_icon=Gtk.Image.new_from_pixbuf(icons['mic-idle'])
+mic=Gtk.Button();mic.set_image(mic_icon);mic.set_always_show_image(True);mic.set_name('mic');mic.set_can_focus(False);mic.set_sensitive(False);# Mic inserted in revealers below.
+pin_icon=Gtk.Image.new_from_pixbuf(icons['pin-on'])
+pin=Gtk.Button();pin.set_image(pin_icon);pin.set_always_show_image(True);pin.set_name('pin');pin.set_can_focus(False);pin.set_tooltip_text('Снять закрепление — вернуть на рабочий стол');pin.connect('clicked',lambda *_:win.destroy());# Pin inserted in revealers below.
+chat_icon=Gtk.Image.new_from_pixbuf(icons['chat'])
+chat=Gtk.Button();chat.set_image(chat_icon);chat.set_name('chat');chat.set_can_focus(False);chat.set_tooltip_text('Открыть чат');chat.connect('clicked',lambda *_:open_chat())
+revealers=[]
+for button in (chat,mic,pin):
+    rev=Gtk.Revealer();rev.set_transition_type(Gtk.RevealerTransitionType.SLIDE_UP);rev.set_transition_duration(190);rev.add(button);rev.set_reveal_child(False);controls.pack_start(rev,False,False,0);revealers.append(rev)
+box.pack_start(details,False,False,0)
+box.pack_start(controls,False,False,0);box.reorder_child(controls,0)
+menu_state={'open':False,'generation':0,'mic_muted':False}
+def toggle_menu():
+    menu_state['open']=not menu_state['open'];menu_state['generation']+=1
+    opened=menu_state['open'];g=menu_state['generation']
+    seq=revealers if opened else list(reversed(revealers))
+    def reveal(rev):
+        if menu_state['generation']==g:rev.set_reveal_child(opened or (rev is revealers[1] and menu_state['mic_muted']))
+        return False
+    for i,rev in enumerate(seq):
+        if i==0:reveal(rev)
+        else:GLib.timeout_add(i*65,reveal,rev)
+
+def toggle_mic(*_):
+    subprocess.Popen([str(home/'.local/bin/mrdot-widget-call'),'toggle'],start_new_session=True)
+mic.connect('clicked',toggle_mic)
+dot_provider=Gtk.CssProvider();Gtk.StyleContext.add_provider_for_screen(screen,dot_provider,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION+3)
+prefs_cache={'color':None,'show':None}
+def update_preferences(active,muted):
+    import re
+    prefs={'show_mic_dot':True,'mic_on_color':'#70e4a4','mic_off_color':'#fa8585'}
+    try:
+        v=json.loads((home/'.config/mrdot-widget-release/preferences.json').read_text())
+        if isinstance(v.get('show_mic_dot'),bool):prefs['show_mic_dot']=v['show_mic_dot']
+        for k in ('mic_on_color','mic_off_color'):
+            if isinstance(v.get(k),str) and re.fullmatch(r'#[0-9a-fA-F]{6}',v[k]):prefs[k]=v[k]
+    except (OSError,ValueError,AttributeError):pass
+    color=(prefs['mic_off_color'] if muted else prefs['mic_on_color']) if active else '#78848b'
+    if prefs_cache['color']!=color:
+        dot_provider.load_from_data(('#micdot,#micdot.live,#micdot.muted {color:'+color+';}').encode());prefs_cache['color']=color
+    show=prefs['show_mic_dot']
+    if prefs_cache['show']!=show:
+        label.set_no_show_all(not show);label.set_visible(show);prefs_cache['show']=show
+def update_call():
+    stamp='—'; text='Нет активного микрофона'; active=False; muted=False
+    try:
+        v=json.loads((cache/'mrdot-widget-release-call.json').read_text()); now=time.time()
+        if 0<=now-v['updated']<4:
+            if v['state']=='active':
+                t=max(0,int(now-v['started']))
+                stamp=(f'{t//3600:02d}:' if t>=3600 else '')+f'{t//60%60:02d}:{t%60:02d}'
+                active=True;muted=v['muted'];text='Микрофон: выкл.' if muted else 'Микрофон: вкл.'
+            elif v['state']=='idle':stamp='—'
+    except (OSError,ValueError,KeyError,TypeError):pass
+    call_label.set_text(stamp);call_label.set_visible(active);call_icon.set_from_pixbuf(icons['phone' if active else 'phone-off']);call_box.set_tooltip_text('Активный звонок' if active else 'Нет активного звонка');mic_icon.set_from_pixbuf(icons['mic-off' if muted else 'mic-on' if active else 'mic-idle']);mic.set_tooltip_text(text);mic.set_sensitive(active)
+    menu_state['mic_muted']=bool(active and muted)
+    if not menu_state['open']:revealers[1].set_reveal_child(menu_state['mic_muted'])
+    label.set_text('●' if active else '○');label.set_tooltip_text(text+(' (F1)' if active else ''))
+    update_preferences(active,muted)
+    for actor in (label,box):
+        c=actor.get_style_context();c.remove_class('live');c.remove_class('muted')
+        if active:c.add_class('muted' if muted else 'live')
+    ctx=mic.get_style_context()
+    if muted:ctx.add_class('muted')
+    else:ctx.remove_class('muted')
+    return True
 def update_status():
-    value='○ Статус неизвестен'
+    value='Нет свежего сигнала о работе на Mint';key='unknown'
     try:
         v=json.loads((cache/'mrdot-widget-release-status.json').read_text())
         age=time.time()-v['updated']
         if v.get('scope')=='mint' and 0<=age<=180:
-            value={'working':'◉ Работаю на Mint','ready':'✓ Готово на Mint','waiting':'◷ Жду на Mint'}.get(v['state'],value)
+            if v['state'] in PIXEL_STATES:key=v['state'];value=PIXEL_TIPS[key]
     except (OSError,ValueError,KeyError,TypeError):pass
-    status_label.set_text(value)
+    status_label.set_from_pixbuf(icons[key]);work_text.set_text(PIXEL_LABELS[key]);work_pill.set_tooltip_text(value);work_state['key']=key
+    ctx=work_pill.get_style_context()
+    for k in PIXEL_STATES:ctx.remove_class(k)
+    ctx.add_class(key)
     return True
-event.add(box);win.add(event)
+win.add(box)
 event.add_events(Gdk.EventMask.BUTTON_PRESS_MASK|Gdk.EventMask.BUTTON_RELEASE_MASK|Gdk.EventMask.POINTER_MOTION_MASK)
 state={'frame':0,'press':None,'dragging':False,'pointer':None,'last_move':0,'tick':0,'shown':None}
 def open_chat(*_):subprocess.Popen([str(home/'.local/bin/mrdot-widget-open')],start_new_session=True)
@@ -59,6 +152,8 @@ def unpin(*_):win.destroy()
 def popup(w,e):
     menu=Gtk.Menu()
     a=Gtk.MenuItem(label='Открыть ChatGPT');a.connect('activate',open_chat);menu.append(a)
+    a=Gtk.MenuItem(label='Переключить микрофон');a.set_sensitive(mic.get_sensitive());a.connect('activate',toggle_mic);menu.append(a)
+    a=Gtk.MenuItem();item_row=Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,spacing=8);item_row.pack_start(Gtk.Image.new_from_pixbuf(icons['settings']),False,False,0);item_row.pack_start(Gtk.Label(label='Настройки виджета…'),False,False,0);a.add(item_row);a.connect('activate',lambda *_:subprocess.Popen([str(home/'.local/bin/mrdot-widget-settings')],start_new_session=True));menu.append(a)
     a=Gtk.MenuItem(label='Снять закрепление');a.connect('activate',unpin);menu.append(a)
     menu.show_all();menu.popup_at_pointer(e)
 def press(w,e):
@@ -72,7 +167,7 @@ def motion(w,e):
     return False
 def release(w,e):
     if e.button==1:
-        if state['press'] and not state['dragging']:open_chat()
+        if state['press'] and not state['dragging']:toggle_menu()
         state['press']=None
         return True
     return False
@@ -81,6 +176,9 @@ def destroy(*_):
     cleanup();Gtk.main_quit()
 win.connect('destroy',destroy)
 def tick():
+    pc=work_pill.get_style_context()
+    if work_state['key']=='working' and int(time.monotonic()*2)%2==0:pc.add_class('pulse')
+    else:pc.remove_class('pulse')
     _,mx,my=Gdk.Display.get_default().get_default_seat().get_pointer().get_position()
     now=time.monotonic()
     if state['pointer']!=(mx,my):
@@ -105,10 +203,15 @@ def watch():
     return True
 GLib.timeout_add(90,tick)
 GLib.timeout_add(1000,update_status)
+GLib.timeout_add(500,update_call)
+update_call()
 update_status()
 GLib.timeout_add(1000,watch)
 GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGTERM,lambda:(win.destroy(),False)[1])
-win.move(*pos());win.show_all()
+if '--position' in sys.argv:
+    i=sys.argv.index('--position');win.move(int(sys.argv[i+1]),int(sys.argv[i+2]))
+else:win.move(*pos())
+win.show_all()
 marker.write_text(str(os.getpid()))
 if '--test' in sys.argv:GLib.timeout_add_seconds(4,lambda:(win.destroy(),False)[1])
 Gtk.main()

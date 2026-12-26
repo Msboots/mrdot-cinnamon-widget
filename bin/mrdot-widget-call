@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Local audio stream metadata only; never reads or records audio."""
+import json, os, pathlib, subprocess, sys, time, tempfile
+CACHE=pathlib.Path.home()/'.cache/mrdot-widget-release-call.json'
+def pactl(*args):
+    return subprocess.check_output(['pactl',*args],text=True,timeout=4,stderr=subprocess.DEVNULL)
+def select(streams):
+    return [s for s in streams if s.get('properties',{}).get('application.process.binary','').lower()=='chatgpt' and s.get('properties',{}).get('application.name')=='Chromium input' and not s.get('corked',False)]
+def streams():
+    return select(json.loads(pactl('-f','json','list','source-outputs')))
+def identity(s):
+    return str(s['index'])+':'+str(s.get('properties',{}).get('object.serial',''))+':'+str(s.get('properties',{}).get('application.process.id',''))
+def write(v):
+    CACHE.parent.mkdir(exist_ok=True)
+    fd,p=tempfile.mkstemp(prefix='.mrdot-widget-call-',dir=CACHE.parent)
+    with os.fdopen(fd,'w') as f:json.dump(v,f)
+    os.replace(p,CACHE)
+def watch():
+    started=None; key=None
+    try:
+        old=json.loads(CACHE.read_text())
+        if time.time()-old['updated']<5 and old['state']=='active':
+            started=old['started']; key=old['key']
+    except (OSError,ValueError,KeyError):pass
+    while True:
+        now=time.time()
+        try:
+            ss=streams()
+            if len(ss)==1:
+                s=ss[0]; k=identity(s)
+                if key!=k or started is None:started=now
+                key=k
+                v={'state':'active','started':started,'key':key,'muted':bool(s['mute']),'updated':now}
+            else:
+                key=started=None
+                v={'state':'idle' if not ss else 'ambiguous','updated':now}
+        except (OSError,subprocess.SubprocessError,ValueError,KeyError):
+            v={'state':'unknown','updated':now}
+        write(v);time.sleep(0.85)
+def toggle():
+    ss=streams()
+    if len(ss)!=1:return 1
+    s=ss[0]; k=identity(s)
+    # Fail closed if the displayed stream is stale or has been replaced.
+    old=json.loads(CACHE.read_text())
+    if old.get('key')!=k or old.get('state')!='active' or time.time()-old['updated']>4:return 1
+    verify=streams()
+    if len(verify)!=1 or identity(verify[0])!=k:return 1
+    pactl('set-source-output-mute',str(s['index']),'0' if verify[0]['mute'] else '1')
+    return 0
+if __name__=='__main__':
+    if len(sys.argv)>1 and sys.argv[1]=='toggle':
+        try:sys.exit(toggle())
+        except (OSError,subprocess.SubprocessError,ValueError,KeyError):sys.exit(1)
+    elif len(sys.argv)>1 and sys.argv[1]=='check':
+        print(json.dumps([{'key':identity(s),'muted':s['mute']} for s in streams()]))
+    else:watch()

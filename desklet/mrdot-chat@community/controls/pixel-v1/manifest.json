@@ -1,0 +1,38 @@
+{
+  "style": "pixel",
+  "sizes": [
+    16,
+    24
+  ],
+  "palette": {
+    "neutral": "#b4e8d0",
+    "ready": "#46d369",
+    "listening": "#38bdf8",
+    "thinking": "#a855f7",
+    "working": "#f59e0b",
+    "error": "#ef4444",
+    "idle": "#808080"
+  },
+  "names": [
+    "mic-on",
+    "mic-off",
+    "phone",
+    "phone-off",
+    "chat",
+    "thinking",
+    "terminal",
+    "settings",
+    "online",
+    "offline",
+    "working",
+    "error",
+    "speaking",
+    "listening",
+    "ready",
+    "waiting",
+    "mic-idle",
+    "unknown",
+    "pin-on",
+    "pin-off"
+  ]
+}

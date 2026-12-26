@@ -1,0 +1,8 @@
+[Unit]
+Description=Community MrDot local ChatGPT microphone status
+[Service]
+ExecStart=%h/.local/bin/mrdot-widget-call
+Restart=on-failure
+RestartSec=2
+[Install]
+WantedBy=default.target
