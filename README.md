@@ -2,9 +2,11 @@
 
 An unofficial local desktop launcher for ChatGPT on Linux Mint / Cinnamon (X11). The avatar is frameless, animated and follows the pointer locally. It can float above other windows. No ChatGPT API, cloud session credentials, personal avatar, or private chat link is bundled.
 
-![Neutral demo with synthetic status and microphone state](docs/demo.png)
+## Preview
 
-*Isolated GTK demonstration using generated neutral artwork and synthetic test data.*
+![MrDot desktop widget preview — compact and expanded control states](docs/preview.png)
+
+*Illustrated with the bundled neutral avatar and original control icons, using synthetic demo states. [View the actual isolated GTK test screenshot](docs/demo.png).*
 
 ## Features
 
