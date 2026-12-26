@@ -1,3 +1,11 @@
+# v1.2.0 — 2026-12-26
+
+- Explicit, expiring task status (including browser and idle) with separate local monitor fallback; no inferred cloud activity.
+- Centered work status, optional microphone dot, and call timer above the avatar.
+- Click/drag separation, movement threshold, release/cancel cleanup and Escape for Cinnamon desklet drag; floating drag without a window-manager grab.
+- Preserve the actual avatar center across pin/unpin transitions, reject duplicate floating launches and obsolete position handoffs.
+- Updated neutral demo, documentation, and isolated regression tests. No personal assets, private links or credentials.
+
 # v1.1.0 — 2026-12-26
 
 - Frameless animated avatar, three sequential top flyout buttons, pin/unpin, pixel icons.

@@ -33,6 +33,8 @@
     "mic-idle",
     "unknown",
     "pin-on",
-    "pin-off"
+    "pin-off",
+    "browser",
+    "idle"
   ]
 }

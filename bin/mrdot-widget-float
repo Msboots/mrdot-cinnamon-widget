@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-import os, sys, pathlib, fcntl, subprocess, atexit, signal, math, time, json
+import os, sys, pathlib, fcntl, subprocess, atexit, signal, math, time, json, tempfile
 import gi
 gi.require_version('Gtk','3.0')
 from gi.repository import Gtk, Gdk, GdkPixbuf, GLib, Gio
 home=pathlib.Path.home()
 cache=home/'.cache'; cache.mkdir(exist_ok=True)
 marker=cache/'mrdot-widget-release-floating.pid'
+handoff=cache/'mrdot-widget-release-floating-position.json'
 lock=(cache/'mrdot-widget-release-floating.lock').open('a')
 try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
 except BlockingIOError:sys.exit(0)
@@ -23,9 +24,9 @@ def cleanup():
     except OSError:pass
 atexit.register(cleanup)
 root=home/'.local/share/cinnamon/desklets/mrdot-chat@community'
-PIXEL_STATES=['working', 'ready', 'waiting', 'unknown', 'thinking', 'listening', 'speaking', 'error', 'online', 'offline', 'terminal']
-PIXEL_LABELS={'working': 'Работаю', 'ready': 'Готово', 'waiting': 'Жду', 'unknown': '—', 'thinking': 'Думаю', 'listening': 'Слушаю', 'speaking': 'Говорю', 'error': 'Ошибка', 'online': 'На связи', 'offline': 'Офлайн', 'terminal': 'Команды'}
-PIXEL_TIPS={'working': 'Работаю на Mint', 'ready': 'Готово на Mint', 'waiting': 'Жду на Mint', 'thinking': 'Думаю на Mint', 'listening': 'Слушаю на Mint', 'speaking': 'Говорю на Mint', 'error': 'Ошибка на Mint', 'online': 'На связи на Mint', 'offline': 'Офлайн на Mint', 'terminal': 'Команды на Mint', 'unknown': 'Нет свежего сигнала о работе на Mint'}
+PIXEL_STATES=['working', 'ready', 'waiting', 'unknown', 'thinking', 'listening', 'speaking', 'error', 'online', 'offline', 'terminal', 'browser', 'idle']
+PIXEL_LABELS={'working': 'Работаю', 'ready': 'Готово', 'waiting': 'Жду', 'unknown': 'Нет данных', 'thinking': 'Думаю', 'listening': 'Слушаю', 'speaking': 'Говорю', 'error': 'Ошибка', 'online': 'На связи', 'offline': 'Офлайн', 'terminal': 'Команды', 'browser':'Браузер', 'idle':'Ожидание'}
+PIXEL_TIPS={'working': 'Работаю на Mint', 'ready': 'Готово на Mint', 'waiting': 'Жду на Mint', 'thinking': 'Думаю на Mint', 'listening': 'Слушаю на Mint', 'speaking': 'Говорю на Mint', 'error': 'Ошибка на Mint', 'online': 'На связи на Mint', 'offline': 'Офлайн на Mint', 'terminal': 'Команды на Mint', 'browser':'Браузер на Mint', 'idle':'Ожидание на Mint', 'unknown': 'Нет данных о работе на Mint. Нет свежего явного сигнала Dot.'}
 frames=[GdkPixbuf.Pixbuf.new_from_file_at_scale(str(root/'idle'/f'{i}.png'),88,88,True) for i in range(6)]
 look=[GdkPixbuf.Pixbuf.new_from_file_at_scale(str(root/'look'/f'{i}.png'),88,88,True) for i in range(16)]
 win=Gtk.Window(title='MrDot — поверх окон')
@@ -58,17 +59,21 @@ def load_icon(key,size):return GdkPixbuf.Pixbuf.new_from_file(str(pixel/str(size
 icons={k:load_icon(k,16) for k in PIXEL_STATES+['phone','phone-off','settings']}
 icons.update({k:load_icon(k,24) for k in ('mic-on','mic-off','mic-idle','chat','pin-on','pin-off')})
 details=Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,spacing=5);details.set_halign(Gtk.Align.CENTER)
+# Balance the microphone dot without drawing an extra control.
+balance=Gtk.Label(label=label.get_text());balance.set_name('micdot');balance.set_opacity(0)
+dot_width=Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL);dot_width.add_widget(balance);dot_width.add_widget(label)
+details.pack_start(balance,False,False,0)
 status_label=Gtk.Image.new_from_pixbuf(icons['unknown']);status_label.set_pixel_size(16)
-work_text=Gtk.Label(label='—');work_text.set_name('worktext')
-work_pill=Gtk.EventBox();work_pill.set_name('workpill');work_row=Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,spacing=3);work_row.pack_start(status_label,False,False,0);work_row.pack_start(work_text,False,False,0);work_pill.add(work_row);work_pill.set_tooltip_text('Нет свежего сигнала о работе на Mint');details.pack_start(work_pill,False,False,0)
+work_text=Gtk.Label(label='Нет данных');work_text.set_name('worktext')
+work_pill=Gtk.EventBox();work_pill.set_name('workpill');work_row=Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,spacing=3);work_row.pack_start(status_label,False,False,0);work_row.pack_start(work_text,False,False,0);work_pill.add(work_row);work_pill.set_tooltip_text('Нет данных о работе на Mint. Нет свежего явного сигнала Dot.');details.pack_start(work_pill,False,False,0)
 work_state={'key':'unknown'}
 call_label=Gtk.Label(label='—');call_label.set_name('call');call_label.set_no_show_all(True)
 call_box=Gtk.EventBox();call_box.set_visible_window(False);call_row=Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,spacing=2)
-call_icon=Gtk.Image.new_from_pixbuf(icons['phone-off']);call_row.pack_start(call_icon,False,False,0);call_row.pack_start(call_label,False,False,0);call_box.add(call_row);details.pack_start(call_box,False,False,0);details.pack_start(label,False,False,0)
+call_icon=Gtk.Image.new_from_pixbuf(icons['phone-off']);call_row.pack_start(call_icon,False,False,0);call_row.pack_start(call_label,False,False,0);call_box.add(call_row);call_box.set_halign(Gtk.Align.CENTER);box.pack_start(call_box,False,False,0);box.reorder_child(call_box,0);details.pack_start(label,False,False,0)
 mic_icon=Gtk.Image.new_from_pixbuf(icons['mic-idle'])
 mic=Gtk.Button();mic.set_image(mic_icon);mic.set_always_show_image(True);mic.set_name('mic');mic.set_can_focus(False);mic.set_sensitive(False);# Mic inserted in revealers below.
 pin_icon=Gtk.Image.new_from_pixbuf(icons['pin-on'])
-pin=Gtk.Button();pin.set_image(pin_icon);pin.set_always_show_image(True);pin.set_name('pin');pin.set_can_focus(False);pin.set_tooltip_text('Снять закрепление — вернуть на рабочий стол');pin.connect('clicked',lambda *_:win.destroy());# Pin inserted in revealers below.
+pin=Gtk.Button();pin.set_image(pin_icon);pin.set_always_show_image(True);pin.set_name('pin');pin.set_can_focus(False);pin.set_tooltip_text('Снять закрепление — вернуть на рабочий стол');pin.connect('clicked',lambda *_:unpin());# Pin inserted in revealers below.
 chat_icon=Gtk.Image.new_from_pixbuf(icons['chat'])
 chat=Gtk.Button();chat.set_image(chat_icon);chat.set_name('chat');chat.set_can_focus(False);chat.set_tooltip_text('Открыть чат');chat.connect('clicked',lambda *_:open_chat())
 revealers=[]
@@ -107,7 +112,7 @@ def update_preferences(active,muted):
         dot_provider.load_from_data(('#micdot,#micdot.live,#micdot.muted {color:'+color+';}').encode());prefs_cache['color']=color
     show=prefs['show_mic_dot']
     if prefs_cache['show']!=show:
-        label.set_no_show_all(not show);label.set_visible(show);prefs_cache['show']=show
+        label.set_no_show_all(not show);label.set_visible(show);balance.set_no_show_all(not show);balance.set_visible(show);prefs_cache['show']=show
 def update_call():
     stamp='—'; text='Нет активного микрофона'; active=False; muted=False
     try:
@@ -122,7 +127,7 @@ def update_call():
     call_label.set_text(stamp);call_label.set_visible(active);call_icon.set_from_pixbuf(icons['phone' if active else 'phone-off']);call_box.set_tooltip_text('Активный звонок' if active else 'Нет активного звонка');mic_icon.set_from_pixbuf(icons['mic-off' if muted else 'mic-on' if active else 'mic-idle']);mic.set_tooltip_text(text);mic.set_sensitive(active)
     menu_state['mic_muted']=bool(active and muted)
     if not menu_state['open']:revealers[1].set_reveal_child(menu_state['mic_muted'])
-    label.set_text('●' if active else '○');label.set_tooltip_text(text+(' (F1)' if active else ''))
+    label.set_text('●' if active else '○');balance.set_text(label.get_text());label.set_tooltip_text(text+(' (F1)' if active else ''))
     update_preferences(active,muted)
     for actor in (label,box):
         c=actor.get_style_context();c.remove_class('live');c.remove_class('muted')
@@ -131,15 +136,45 @@ def update_call():
     if muted:ctx.add_class('muted')
     else:ctx.remove_class('muted')
     return True
+def work_status(v, now, call=None, dot=None):
+    valid=isinstance(dot,dict) and dot.get('scope')=='dot' and dot.get('state') in PIXEL_STATES and dot.get('state')!='unknown' and type(dot.get('updated')) in (float,int) and float('-inf')<dot['updated']<=now and type(dot.get('ttl')) in (float,int) and 0<dot['ttl']<=180
+    if valid and now-dot['updated']<=dot['ttl']:
+        key=dot['state']
+        return key,'Dot: '+PIXEL_LABELS[key]+' (явный сигнал задачи)',PIXEL_LABELS[key]
+    key,label,display=local_work_status(v,now,call)
+    if valid:label+=f" Последний сигнал Dot: {PIXEL_LABELS[dot['state']]} · {int((now-dot['updated'])//60)} мин назад (устарел)."
+    return key,label,display
+def local_work_status(v, now, call=None):
+    fallback=('unknown',PIXEL_TIPS['unknown'],PIXEL_LABELS['unknown'])
+    if isinstance(call,dict):
+        updated=call.get('updated')
+        state=call.get('state')
+        if type(updated) in (int,float) and 0<=now-updated<4 and state in ('active','idle','unknown','ambiguous'):
+            active=state=='active'
+            label='Активный звонок на Mint.' if active else 'Монитор Mint отвечает, звонка нет.' if state=='idle' else 'Монитор Mint отвечает, состояние звонка не определено.'
+            fallback=('online',label+' Нет свежего локального рабочего статуса. Нет свежего явного сигнала Dot.','Звонок' if active else 'Mint')
+    if not isinstance(v,dict) or v.get('scope')!='mint' or v.get('state') not in PIXEL_STATES:
+        return fallback
+    updated=v.get('updated')
+    if type(updated) not in (int,float) or not float('-inf')<updated<float('inf') or updated>now:
+        return fallback
+    age=now-updated
+    key=v['state']
+    if key=='unknown':return fallback
+    if age<=180:return key,PIXEL_TIPS[key],PIXEL_LABELS[key]
+    return fallback[0],fallback[1]+f' Последний статус на Mint: {PIXEL_LABELS[key]} · {int(age//60)} мин назад (устарел).',fallback[2]
 def update_status():
-    value='Нет свежего сигнала о работе на Mint';key='unknown'
-    try:
-        v=json.loads((cache/'mrdot-widget-release-status.json').read_text())
-        age=time.time()-v['updated']
-        if v.get('scope')=='mint' and 0<=age<=180:
-            if v['state'] in PIXEL_STATES:key=v['state'];value=PIXEL_TIPS[key]
+    v=None
+    try:v=json.loads((cache/'mrdot-widget-release-status.json').read_text())
     except (OSError,ValueError,KeyError,TypeError):pass
-    status_label.set_from_pixbuf(icons[key]);work_text.set_text(PIXEL_LABELS[key]);work_pill.set_tooltip_text(value);work_state['key']=key
+    call=None
+    try:call=json.loads((cache/'mrdot-widget-release-call.json').read_text())
+    except (OSError,ValueError,KeyError,TypeError):pass
+    dot=None
+    try:dot=json.loads((cache/'mrdot-widget-release-dot-status.json').read_text())
+    except (OSError,ValueError,KeyError,TypeError):pass
+    key,value,display=work_status(v,time.time(),call,dot)
+    status_label.set_from_pixbuf(icons[key]);work_text.set_text(display);work_pill.set_tooltip_text(value);work_state['key']=key
     ctx=work_pill.get_style_context()
     for k in PIXEL_STATES:ctx.remove_class(k)
     ctx.add_class(key)
@@ -148,7 +183,21 @@ win.add(box)
 event.add_events(Gdk.EventMask.BUTTON_PRESS_MASK|Gdk.EventMask.BUTTON_RELEASE_MASK|Gdk.EventMask.POINTER_MOTION_MASK)
 state={'frame':0,'press':None,'dragging':False,'pointer':None,'last_move':0,'tick':0,'shown':None}
 def open_chat(*_):subprocess.Popen([str(home/'.local/bin/mrdot-widget-open')],start_new_session=True)
-def unpin(*_):win.destroy()
+def avatar_center():
+    wx,wy=win.get_position()
+    loc=img.translate_coordinates(win,0,0)
+    if loc is None:return None
+    ax,ay=loc
+    return wx+ax+img.get_allocated_width()/2,wy+ay+img.get_allocated_height()/2
+def save_handoff():
+    if '--test' in sys.argv:return
+    xy=avatar_center()
+    if xy is None:return
+    with tempfile.NamedTemporaryFile(mode='w',dir=cache,prefix='.mrdot-handoff-',delete=False) as f:
+        json.dump(dict(version=1,x=round(xy[0]),y=round(xy[1]),updated=time.time()),f);path=f.name
+    os.replace(path,handoff)
+def unpin(*_):
+    save_handoff();win.destroy()
 def popup(w,e):
     menu=Gtk.Menu()
     a=Gtk.MenuItem(label='Открыть ChatGPT');a.connect('activate',open_chat);menu.append(a)
@@ -156,22 +205,39 @@ def popup(w,e):
     a=Gtk.MenuItem();item_row=Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,spacing=8);item_row.pack_start(Gtk.Image.new_from_pixbuf(icons['settings']),False,False,0);item_row.pack_start(Gtk.Label(label='Настройки виджета…'),False,False,0);a.add(item_row);a.connect('activate',lambda *_:subprocess.Popen([str(home/'.local/bin/mrdot-widget-settings')],start_new_session=True));menu.append(a)
     a=Gtk.MenuItem(label='Снять закрепление');a.connect('activate',unpin);menu.append(a)
     menu.show_all();menu.popup_at_pointer(e)
+def cancel_pointer(*_):
+    state['press']=None;state['dragging']=False
+    return False
 def press(w,e):
-    if e.button==3:popup(w,e);return True
-    if e.button==1:state['press']=(e.x_root,e.y_root,e.time);state['dragging']=False;return True
+    if e.type!=Gdk.EventType.BUTTON_PRESS:return True
+    if e.button==3:cancel_pointer();popup(w,e);return True
+    if e.button==1:
+        wx,wy=win.get_position();state['press']=(e.x_root,e.y_root,e.time,wx,wy);state['dragging']=False;return True
     return False
 def motion(w,e):
     p=state['press']
-    if p and not state['dragging'] and (abs(e.x_root-p[0])>5 or abs(e.y_root-p[1])>5):
-        state['dragging']=True; win.begin_move_drag(1,int(e.x_root),int(e.y_root),e.time)
+    if not (e.state&Gdk.ModifierType.BUTTON1_MASK):
+        cancel_pointer();return False
+    if p and (state['dragging'] or math.hypot(e.x_root-p[0],e.y_root-p[1])>=9):
+        state['dragging']=True
+        win.move(round(p[3]+e.x_root-p[0]),round(p[4]+e.y_root-p[1]))
+        return True
     return False
 def release(w,e):
     if e.button==1:
-        if state['press'] and not state['dragging']:toggle_menu()
-        state['press']=None
+        clicked=state['press'] is not None and not state['dragging']
+        cancel_pointer()
+        if clicked:toggle_menu()
         return True
     return False
+def key_cancel(w,e):
+    if e.keyval==Gdk.KEY_Escape:
+        p=state['press']
+        if state['dragging'] and p:win.move(p[3],p[4])
+        cancel_pointer()
+    return False
 event.connect('button-press-event',press);event.connect('motion-notify-event',motion);event.connect('button-release-event',release)
+event.connect('grab-broken-event',cancel_pointer);win.connect('focus-out-event',cancel_pointer);win.connect('key-press-event',key_cancel)
 def destroy(*_):
     cleanup();Gtk.main_quit()
 win.connect('destroy',destroy)
@@ -179,7 +245,12 @@ def tick():
     pc=work_pill.get_style_context()
     if work_state['key']=='working' and int(time.monotonic()*2)%2==0:pc.add_class('pulse')
     else:pc.remove_class('pulse')
-    _,mx,my=Gdk.Display.get_default().get_default_seat().get_pointer().get_position()
+    device=Gdk.Display.get_default().get_default_seat().get_pointer()
+    _,mx,my=device.get_position()
+    if state['press'] or state['dragging']:
+        try:
+            if not (win.get_window().get_device_position(device)[-1]&Gdk.ModifierType.BUTTON1_MASK):cancel_pointer()
+        except (AttributeError,TypeError):cancel_pointer()
     now=time.monotonic()
     if state['pointer']!=(mx,my):
         state['pointer']=(mx,my);state['last_move']=now
@@ -210,8 +281,18 @@ GLib.timeout_add(1000,watch)
 GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGTERM,lambda:(win.destroy(),False)[1])
 if '--position' in sys.argv:
     i=sys.argv.index('--position');win.move(int(sys.argv[i+1]),int(sys.argv[i+2]))
+elif '--anchor' in sys.argv:
+    i=sys.argv.index('--anchor');win.move(int(sys.argv[i+1])-62,int(sys.argv[i+2])-110)
 else:win.move(*pos())
 win.show_all()
-marker.write_text(str(os.getpid()))
+def align_anchor():
+    if '--anchor' in sys.argv:
+        i=sys.argv.index('--anchor');target=(int(sys.argv[i+1]),int(sys.argv[i+2]))
+        actual=avatar_center()
+        if actual is not None:
+            wx,wy=win.get_position();win.move(round(wx+target[0]-actual[0]),round(wy+target[1]-actual[1]))
+    marker.write_text(str(os.getpid()))
+    return False
+GLib.idle_add(align_anchor)
 if '--test' in sys.argv:GLib.timeout_add_seconds(4,lambda:(win.destroy(),False)[1])
 Gtk.main()

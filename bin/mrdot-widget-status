@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""Explicit status of Dot tasks on this Mint; never claims global cloud state."""
-import json,os,pathlib,sys,time,tempfile
-if len(sys.argv)!=2 or sys.argv[1] not in ('working','ready','waiting','unknown'):
-    sys.exit('usage: mrdot-widget-status working|ready|waiting|unknown')
+"""Explicit action signal, only from an authorized local or remote task operator."""
+import argparse,json,os,pathlib,time,tempfile
+p=argparse.ArgumentParser()
+p.add_argument('state',choices=('working','ready','waiting','unknown','thinking','listening','speaking','error','online','offline','terminal','browser','idle'))
+p.add_argument('--scope',choices=('mint','dot'),default='mint')
+p.add_argument('--ttl',type=int,choices=range(1,181),default=180,metavar='1..180')
+a=p.parse_args()
 d=pathlib.Path.home()/'.cache';d.mkdir(exist_ok=True)
-with tempfile.NamedTemporaryFile(mode='w',dir=d,prefix='.mrdot-widget-release-status-',delete=False) as f:
-    json.dump({'state':sys.argv[1],'updated':time.time(),'scope':'mint'},f)
-    p=f.name
-os.replace(p,d/'mrdot-widget-release-status.json')
+filename='mrdot-widget-release'+('-dot-status.json' if a.scope=='dot' else '-status.json')
+with tempfile.NamedTemporaryFile(mode='w',dir=d,prefix='.mrdot-status-',delete=False) as f:
+    json.dump({'state':a.state,'updated':time.time(),'scope':a.scope,'ttl':a.ttl},f)
+    name=f.name
+os.replace(name,d/filename)
